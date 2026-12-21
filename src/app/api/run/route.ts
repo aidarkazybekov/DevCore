@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { INPUT_LIMITS } from "@/lib/api-limits";
+import { readInput, refuseOverLimit } from "@/lib/paid-route-guard";
 
 interface JDoodleResponse {
   output?: string;
@@ -6,6 +8,11 @@ interface JDoodleResponse {
   memory?: string;
   cpuTime?: string;
   error?: string;
+}
+
+function parseCode(body: unknown): string | null {
+  const { code } = body as { code: unknown };
+  return typeof code === "string" && code.length <= INPUT_LIMITS.code ? code : null;
 }
 
 export async function POST(request: NextRequest) {
@@ -22,8 +29,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const code = await readInput(request, parseCode);
+  if (code instanceof Response) return code;
+  const refusal = await refuseOverLimit(request, "run");
+  if (refusal) return refusal;
+
   try {
-    const { code } = await request.json();
     const started = Date.now();
     const res = await fetch("https://api.jdoodle.com/v1/execute", {
       method: "POST",

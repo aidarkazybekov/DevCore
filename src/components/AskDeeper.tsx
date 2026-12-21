@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { TopicContent } from "@/lib/types";
 import { localized, useLocale } from "@/lib/i18n";
+import { INPUT_LIMITS } from "@/lib/api-limits";
 import Markdown from "./Markdown";
 
 interface AskDeeperProps {
@@ -16,7 +17,7 @@ interface Message {
   text: string;
 }
 
-const MAX_FOLLOWUPS = 3;
+const MAX_FOLLOWUPS = INPUT_LIMITS.questionsPerTopic;
 
 export default function AskDeeper({ topicTitle, content }: AskDeeperProps) {
   const { locale } = useLocale();
@@ -78,7 +79,7 @@ export default function AskDeeper({ topicTitle, content }: AskDeeperProps) {
           topicTitle,
           context: {
             summary: localized(content.summary, locale),
-            deepDive: localized(content.deepDive, locale).slice(0, 2400),
+            deepDive: localized(content.deepDive, locale).slice(0, INPUT_LIMITS.deepDive),
             tip: localized(content.tip, locale),
           },
           messages: [...messages, { role: "user", text: question }],
@@ -86,6 +87,10 @@ export default function AskDeeper({ topicTitle, content }: AskDeeperProps) {
         signal: controller.signal,
       });
       clearTimeout(timeout);
+      if (res.status === 429) {
+        setError(L("Дневной лимит вопросов исчерпан. Попробуйте завтра.", "Daily question limit reached. Try again tomorrow."));
+        return;
+      }
       if (!res.ok) throw new Error("API error");
       const data = await res.json();
       setMessages((prev) => [...prev, { role: "assistant", text: data.answer }]);
@@ -234,6 +239,7 @@ export default function AskDeeper({ topicTitle, content }: AskDeeperProps) {
                     ref={inputRef}
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
+                    maxLength={INPUT_LIMITS.question}
                     placeholder={
                       remaining > 0
                         ? L("Задайте вопрос...", "Ask a question...")
