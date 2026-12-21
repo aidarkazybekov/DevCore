@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale } from "@/lib/i18n";
+import { INPUT_LIMITS } from "@/lib/api-limits";
 
 interface CodePlaygroundProps {
   initialCode: string;
@@ -51,7 +52,10 @@ export default function CodePlayground({ initialCode }: CodePlaygroundProps) {
         setResult({
           ...data,
           output: data.output ?? "",
-          error: data.error ?? "Execution failed",
+          error:
+            res.status === 429
+              ? L("Дневной лимит запусков исчерпан. Попробуйте завтра.", "Daily run limit reached. Try again tomorrow.")
+              : data.error ?? "Execution failed",
         });
         setState("error");
       }
@@ -191,6 +195,7 @@ export default function CodePlayground({ initialCode }: CodePlaygroundProps) {
         value={code}
         onChange={(e) => setCode(e.target.value)}
         onKeyDown={handleTextareaKeyDown}
+        maxLength={INPUT_LIMITS.code}
         spellCheck={false}
         aria-label={L("Редактор кода", "Code editor")}
         className="w-full h-56 p-4 bg-[#0d0d10] border border-border rounded-lg font-mono text-[12px] leading-[1.8] text-[#cbd5e1] resize-y focus:outline-none focus:border-accent-cyan/50"
